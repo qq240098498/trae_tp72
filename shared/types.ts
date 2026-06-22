@@ -124,12 +124,14 @@ export interface FishingSession {
   hours?: number;
   fishingFee: number;
   catchRebate: number;
+  recipeFee: number;
   totalAmount: number;
   paidAmount: number;
   paymentMethod?: PaymentMethod;
   status: SessionStatus;
   operatorId: number;
   createdAt: string;
+  recipes?: Array<{ recipeId: number; recipeTitle: string; price: number }>;
 }
 
 export interface CatchRecord {

@@ -2,15 +2,21 @@ import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, User, Users, CreditCard, MapPin, Calculator,
-  Check, Search, Zap, Timer, Plus, Minus, Phone
+  Check, Search, Zap, Timer, Plus, Minus, Phone,
+  BookOpen, Lock, Coins, Sparkles, Banknote, QrCode, Wallet
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import {
   SESSION_TYPE_LABELS,
   BILLING_MODE_LABELS,
+  PAYMENT_METHOD_LABELS,
+  RECIPE_ACCESS_TYPE_LABELS,
 } from '@shared/types';
-import type { SessionType, BillingMode, Member, PriceConfig, FishingSession } from '@shared/types';
+import type {
+  SessionType, BillingMode, Member, PriceConfig, BaitRecipe,
+  PaymentMethod, RecipeAccessType
+} from '@shared/types';
 
 function fmtMoney(n: number): string {
   return `¥${n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -37,6 +43,10 @@ export default function FishingOpen() {
   const [occupiedPegs, setOccupiedPegs] = useState<string[]>([]);
   const [selectedPeg, setSelectedPeg] = useState<string | null>(null);
 
+  const [recipes, setRecipes] = useState<BaitRecipe[]>([]);
+  const [selectedRecipeIds, setSelectedRecipeIds] = useState<number[]>([]);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+
   const [submitting, setSubmitting] = useState(false);
 
   const billingMode: BillingMode = sessionType === 'regular' ? 'per_rod' : 'per_hour';
@@ -47,9 +57,43 @@ export default function FishingOpen() {
     return unit * rodCount;
   }, [sessionType, rodCount, prices]);
 
+  const selectedRecipes = useMemo(() => {
+    return recipes.filter(r => selectedRecipeIds.includes(r.id));
+  }, [recipes, selectedRecipeIds]);
+
+  const recipeFee = useMemo(() => {
+    return selectedRecipes.reduce((sum, r) => {
+      if (r.accessType === 'paid') return sum + r.price;
+      if (r.accessType === 'points' && selectedMember) return sum;
+      return sum;
+    }, 0);
+  }, [selectedRecipes, selectedMember]);
+
+  const pointsCost = useMemo(() => {
+    return selectedRecipes.reduce((sum, r) => {
+      if (r.accessType === 'points' && selectedMember) return sum + r.pointsCost;
+      return sum;
+    }, 0);
+  }, [selectedRecipes, selectedMember]);
+
+  const totalAmount = useMemo(() => estimatedFee + recipeFee, [estimatedFee, recipeFee]);
+
   useEffect(() => {
     api.fishing.prices().then(setPrices).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    api.recipes.list({ accessType: 'paid' }).then(r => setRecipes(r)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (selectedMember) {
+      api.recipes.list().then(r => setRecipes(r)).catch(() => {});
+    } else {
+      api.recipes.list({ accessType: 'paid' }).then(r => setRecipes(r)).catch(() => {});
+    }
+    setSelectedRecipeIds([]);
+  }, [selectedMember]);
 
   useEffect(() => {
     if (!memberSearch.trim()) {
@@ -85,6 +129,14 @@ export default function FishingOpen() {
     setMemberSearch('');
   };
 
+  const toggleRecipe = (recipeId: number) => {
+    setSelectedRecipeIds(prev =>
+      prev.includes(recipeId)
+        ? prev.filter(id => id !== recipeId)
+        : [...prev, recipeId]
+    );
+  };
+
   const canSubmit = selectedPeg && rodCount >= 1 && (
     customerType === 'member' ? selectedMember !== null : true
   );
@@ -95,6 +147,21 @@ export default function FishingOpen() {
       return;
     }
     if (!prices) return;
+
+    if (paymentMethod === 'balance' && !selectedMember) {
+      setToast({ message: '储值支付请先选择会员', type: 'error' });
+      return;
+    }
+
+    if (paymentMethod === 'balance' && selectedMember && selectedMember.balance < totalAmount) {
+      setToast({ message: '储值余额不足', type: 'error' });
+      return;
+    }
+
+    if (pointsCost > 0 && selectedMember && selectedMember.balance < pointsCost) {
+      setToast({ message: '积分余额不足', type: 'error' });
+      return;
+    }
 
     const unitPrice = sessionType === 'regular' ? prices.regularPerRod : prices.touPerHour;
     const fishingFee = unitPrice * rodCount;
@@ -107,8 +174,11 @@ export default function FishingOpen() {
       unitPrice,
       fishingFee,
       catchRebate: 0,
-      totalAmount: fishingFee,
-      paidAmount: fishingFee,
+      recipeFee,
+      totalAmount,
+      paidAmount: totalAmount,
+      paymentMethod,
+      recipeIds: selectedRecipeIds,
     };
 
     if (customerType === 'member' && selectedMember) {
@@ -447,14 +517,149 @@ export default function FishingOpen() {
           </div>
         </div>
 
+        <div className="bg-white rounded-2xl border border-slate-200/70 p-6 shadow-sm fade-in-up" style={{ animationDelay: '175ms' }}>
+          <h2 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-teal-700" />
+            饵料配方加购
+            <span className="text-xs text-slate-400 font-normal">钓友入场时可一并购买配方</span>
+          </h2>
+
+          {recipes.length === 0 ? (
+            <div className="text-center py-8 text-slate-400">
+              <BookOpen className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+              <p className="text-sm">暂无可购买的配方</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {recipes.map(recipe => {
+                const selected = selectedRecipeIds.includes(recipe.id);
+                const isPoints = recipe.accessType === 'points';
+                const canPoints = isPoints && selectedMember;
+                const disabled = isPoints && !selectedMember;
+
+                return (
+                  <div
+                    key={recipe.id}
+                    onClick={() => !disabled && toggleRecipe(recipe.id)}
+                    className={`relative p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                      disabled
+                        ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                        : selected
+                        ? 'border-teal-500 bg-gradient-to-br from-teal-50 to-emerald-50 shadow-md shadow-teal-700/10'
+                        : 'border-slate-200 hover:border-teal-300 bg-white hover:bg-teal-50/50'
+                    }`}
+                  >
+                    {selected && (
+                      <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-teal-600 flex items-center justify-center">
+                        <Check className="w-3 h-3 text-white" />
+                      </div>
+                    )}
+
+                    <div className="flex items-start gap-2 mb-2">
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                        isPoints ? 'bg-amber-100' : 'bg-rose-100'
+                      }`}>
+                        {isPoints
+                          ? <Coins className="w-4 h-4 text-amber-700" />
+                          : <Lock className="w-4 h-4 text-rose-700" />
+                        }
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-slate-800 text-sm truncate">{recipe.title}</h3>
+                        <p className="text-xs text-slate-500 line-clamp-1">{recipe.description}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className={`badge ${
+                        isPoints ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}>
+                        {RECIPE_ACCESS_TYPE_LABELS[recipe.accessType as RecipeAccessType]}
+                      </span>
+                      <span className={`font-bold ml-auto ${
+                        isPoints ? 'text-amber-600' : 'text-rose-600'
+                      }`}>
+                        {isPoints
+                          ? canPoints ? `${recipe.pointsCost} 积分` : '仅会员'
+                          : fmtMoney(recipe.price)
+                        }
+                      </span>
+                    </div>
+
+                    {disabled && (
+                      <div className="mt-2 text-xs text-amber-600 flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" />
+                        请先选择会员
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div className="sticky bottom-6 bg-white rounded-2xl border border-slate-200/70 p-5 shadow-xl fade-in-up" style={{ animationDelay: '200ms' }}>
           <div className="flex items-center justify-between flex-wrap gap-4">
-            <div>
-              <p className="text-xs text-slate-500 mb-1">预估费用</p>
-              <p className={`text-3xl font-bold ${sessionType === 'regular' ? 'text-teal-700' : 'text-amber-700'}`}>
-                {fmtMoney(estimatedFee)}
-              </p>
+            <div className="flex-1 min-w-[240px]">
+              <div className="space-y-1.5 mb-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-slate-500">钓场费用</span>
+                  <span className="font-medium text-slate-700">{fmtMoney(estimatedFee)}</span>
+                </div>
+                {selectedRecipeIds.length > 0 && (
+                  <>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-slate-500">配方加购 ({selectedRecipeIds.length}项)</span>
+                      <span className="font-medium text-slate-700">
+                        {recipeFee > 0 ? fmtMoney(recipeFee) : '积分兑换'}
+                      </span>
+                    </div>
+                    {pointsCost > 0 && (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-500">抵扣积分</span>
+                        <span className="font-medium text-amber-600">-{pointsCost} 积分</span>
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="border-t border-slate-100 my-1" />
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600 font-medium">应付总额</span>
+                  <span className={`text-3xl font-bold ${sessionType === 'regular' ? 'text-teal-700' : 'text-amber-700'}`}>
+                    {fmtMoney(totalAmount)}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="label text-xs">支付方式</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['cash', 'qrcode', 'balance'] as PaymentMethod[]).map(m => {
+                    const Icon = m === 'cash' ? Banknote : m === 'qrcode' ? QrCode : Wallet;
+                    const disabled = m === 'balance' && (!selectedMember || selectedMember.balance < totalAmount);
+                    return (
+                      <button
+                        key={m}
+                        onClick={() => !disabled && setPaymentMethod(m)}
+                        disabled={disabled}
+                        className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-all ${
+                          paymentMethod === m
+                            ? 'border-teal-500 bg-teal-50 text-teal-700 shadow-sm'
+                            : disabled
+                            ? 'border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed'
+                            : 'border-slate-200 hover:border-teal-300 text-slate-600 bg-white'
+                        }`}
+                      >
+                        <Icon className="w-5 h-5" />
+                        <span className="text-xs font-medium">{PAYMENT_METHOD_LABELS[m]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
+
             <div className="flex items-center gap-3">
               <button onClick={() => nav('/fishing')} className="btn-secondary">取消</button>
               <button

@@ -212,18 +212,19 @@ export default function FishingOverview() {
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>场次号</th>
-                  <th>客户</th>
-                  <th>场次类型</th>
-                  <th>钓位</th>
-                  <th>竿数</th>
-                  <th>入场时间</th>
-                  <th>钓鱼费</th>
-                  <th>回鱼抵扣</th>
-                  <th>实付</th>
-                  <th>支付方式</th>
-                  <th>结算时间</th>
-                </tr>
+                    <th>场次号</th>
+                    <th>客户</th>
+                    <th>场次类型</th>
+                    <th>钓位</th>
+                    <th>竿数</th>
+                    <th>入场时间</th>
+                    <th>钓鱼费</th>
+                    <th>配方加购</th>
+                    <th>回鱼抵扣</th>
+                    <th>实付</th>
+                    <th>支付方式</th>
+                    <th>结算时间</th>
+                  </tr>
               </thead>
               <tbody>
                 {settledList.map(s => (
@@ -247,6 +248,9 @@ export default function FishingOverview() {
                     <td>{s.rodCount} 竿</td>
                     <td className="text-slate-600">{formatDateTime(s.startTime)}</td>
                     <td className="text-slate-700">{fmtMoney(s.fishingFee)}</td>
+                    <td className={s.recipeFee > 0 ? 'text-rose-600 font-medium' : 'text-slate-400'}>
+                      {s.recipeFee > 0 ? fmtMoney(s.recipeFee) : '-'}
+                    </td>
                     <td className="text-amber-600 font-medium">-{fmtMoney(s.catchRebate)}</td>
                     <td className="font-bold text-teal-700 text-base">{fmtMoney(s.paidAmount)}</td>
                     <td>

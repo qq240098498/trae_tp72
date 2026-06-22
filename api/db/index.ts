@@ -95,11 +95,21 @@ CREATE TABLE IF NOT EXISTS fishing_sessions (
   hours REAL,
   fishing_fee REAL NOT NULL DEFAULT 0,
   catch_rebate REAL NOT NULL DEFAULT 0,
+  recipe_fee REAL NOT NULL DEFAULT 0,
   total_amount REAL NOT NULL DEFAULT 0,
   paid_amount REAL NOT NULL DEFAULT 0,
   payment_method TEXT,
   status TEXT NOT NULL DEFAULT 'fishing',
   operator_id INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS session_recipes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL,
+  recipe_id INTEGER NOT NULL,
+  recipe_title TEXT,
+  price REAL NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
@@ -333,12 +343,13 @@ function fishingSessionRowToObj(row: any[]) {
     hours: row[12],
     fishingFee: row[13],
     catchRebate: row[14],
-    totalAmount: row[15],
-    paidAmount: row[16],
-    paymentMethod: row[17],
-    status: row[18],
-    operatorId: row[19],
-    createdAt: row[20]
+    recipeFee: row[15],
+    totalAmount: row[16],
+    paidAmount: row[17],
+    paymentMethod: row[18],
+    status: row[19],
+    operatorId: row[20],
+    createdAt: row[21]
   };
 }
 
@@ -403,6 +414,19 @@ export async function initDB(): Promise<Database> {
   if (fs.existsSync(DB_FILE_PATH)) {
     const buf = fs.readFileSync(DB_FILE_PATH);
     db = new SQL.Database(new Uint8Array(buf));
+    
+    // 数据库迁移：添加新列
+    try {
+      // 检查并添加 recipe_fee 列
+      const cols = db.exec("PRAGMA table_info(fishing_sessions)");
+      const colNames = cols[0]?.values.map((c: any[]) => c[1]) || [];
+      if (!colNames.includes('recipe_fee')) {
+        db.exec('ALTER TABLE fishing_sessions ADD COLUMN recipe_fee REAL NOT NULL DEFAULT 0');
+      }
+    } catch (e) {
+      console.log('Migration note:', e);
+    }
+    
     db.exec(SCHEMA_SQL);
     db.exec(SEED_DATA_SQL);
     saveDB();
