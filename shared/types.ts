@@ -157,6 +157,65 @@ export interface PriceConfig {
   defaultPegCount: number;
 }
 
+export type RecipeSeason = 'spring' | 'summer' | 'autumn' | 'winter' | 'all';
+export const RECIPE_SEASON_LABELS: Record<RecipeSeason, string> = {
+  spring: '春季',
+  summer: '夏季',
+  autumn: '秋季',
+  winter: '冬季',
+  all: '四季通用'
+};
+
+export type RecipeWaterType = 'pond' | 'river' | 'lake' | 'reservoir' | 'sea' | 'blackpit';
+export const RECIPE_WATER_TYPE_LABELS: Record<RecipeWaterType, string> = {
+  pond: '池塘',
+  river: '江河',
+  lake: '湖泊',
+  reservoir: '水库',
+  sea: '海钓',
+  blackpit: '黑坑'
+};
+
+export type RecipeAccessType = 'free' | 'points' | 'paid';
+export const RECIPE_ACCESS_TYPE_LABELS: Record<RecipeAccessType, string> = {
+  free: '免费',
+  points: '积分兑换',
+  paid: '付费查看'
+};
+
+export interface BaitRecipe {
+  id: number;
+  title: string;
+  authorId?: number;
+  authorName?: string;
+  description: string;
+  ingredients: string;
+  steps: string;
+  tips?: string;
+  season: RecipeSeason;
+  waterType: RecipeWaterType;
+  targetSpecies: string;
+  accessType: RecipeAccessType;
+  price: number;
+  pointsCost: number;
+  viewCount: number;
+  likeCount: number;
+  isPublic: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecipePurchase {
+  id: number;
+  recipeId: number;
+  recipeTitle?: string;
+  memberId: number;
+  memberName?: string;
+  purchaseType: 'points' | 'paid';
+  amount: number;
+  createdAt: string;
+}
+
 export interface DashboardStats {
   todaySales: number;
   todaySalesCount: number;

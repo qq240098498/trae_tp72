@@ -5,6 +5,7 @@ import * as salesCtrl from '../controllers/salesController.js';
 import * as fishingCtrl from '../controllers/fishingController.js';
 import * as catchCtrl from '../controllers/catchController.js';
 import * as dashboardCtrl from '../controllers/dashboardController.js';
+import * as recipeCtrl from '../controllers/recipeController.js';
 
 const router = Router();
 
@@ -36,5 +37,14 @@ router.get('/catches', catchCtrl.getCatches);
 router.get('/config/fish-species', catchCtrl.getFishSpecies);
 router.post('/catches', catchCtrl.createCatch);
 router.post('/config/fish-species', catchCtrl.addFishSpecies);
+
+router.get('/recipes', recipeCtrl.getRecipes);
+router.get('/recipes/:id', recipeCtrl.getRecipe);
+router.post('/recipes', recipeCtrl.createRecipe);
+router.put('/recipes/:id', recipeCtrl.updateRecipe);
+router.delete('/recipes/:id', recipeCtrl.deleteRecipe);
+router.post('/recipes/:id/like', recipeCtrl.likeRecipe);
+router.post('/recipes/:id/purchase', recipeCtrl.purchaseRecipe);
+router.get('/recipe-purchases', recipeCtrl.getPurchases);
 
 export default router;

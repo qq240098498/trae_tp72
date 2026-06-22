@@ -15,6 +15,9 @@ import FishingSettle from "@/pages/FishingSettle";
 import CatchList from "@/pages/CatchList";
 import CatchForm from "@/pages/CatchForm";
 import SystemConfig from "@/pages/SystemConfig";
+import RecipeList from "@/pages/RecipeList";
+import RecipeDetail from "@/pages/RecipeDetail";
+import RecipeForm from "@/pages/RecipeForm";
 
 export default function App() {
   return (
@@ -36,6 +39,10 @@ export default function App() {
           <Route path="/fishing/settle/:id" element={<FishingSettle />} />
           <Route path="/catches" element={<CatchList />} />
           <Route path="/catches/new" element={<CatchForm />} />
+          <Route path="/recipes" element={<RecipeList />} />
+          <Route path="/recipes/new" element={<RecipeForm />} />
+          <Route path="/recipes/:id" element={<RecipeDetail />} />
+          <Route path="/recipes/:id/edit" element={<RecipeForm />} />
           <Route path="/config" element={<SystemConfig />} />
         </Route>
       </Routes>

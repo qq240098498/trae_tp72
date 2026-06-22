@@ -1,6 +1,7 @@
 import type {
   Product, StockInRecord, SaleOrder, Member, FishingSession,
-  CatchRecord, FishSpecies, PriceConfig, DashboardStats
+  CatchRecord, FishSpecies, PriceConfig, DashboardStats,
+  BaitRecipe, RecipePurchase
 } from '@shared/types';
 
 const BASE = '/api';
@@ -69,5 +70,49 @@ export const api = {
     addSpecies: (data: Partial<FishSpecies>) =>
       req<FishSpecies[]>('/config/fish-species', { method: 'POST', body: JSON.stringify(data) }).then(r => r.data),
     create: (data: any) => req<CatchRecord>('/catches', { method: 'POST', body: JSON.stringify(data) }).then(r => r.data),
+  },
+  recipes: {
+    list: (params?: {
+      season?: string;
+      waterType?: string;
+      species?: string;
+      accessType?: string;
+      search?: string;
+      sortBy?: string;
+    }) => {
+      const q = new URLSearchParams();
+      if (params?.season) q.set('season', params.season);
+      if (params?.waterType) q.set('waterType', params.waterType);
+      if (params?.species) q.set('species', params.species);
+      if (params?.accessType) q.set('accessType', params.accessType);
+      if (params?.search) q.set('search', params.search);
+      if (params?.sortBy) q.set('sortBy', params.sortBy);
+      const query = q.toString();
+      return req<BaitRecipe[]>(`/recipes${query ? `?${query}` : ''}`).then(r => r.data);
+    },
+    get: (id: number, memberId?: number) => {
+      const q = new URLSearchParams();
+      if (memberId) q.set('memberId', String(memberId));
+      const query = q.toString();
+      return req<BaitRecipe & { canView?: boolean; purchased?: boolean }>(
+        `/recipes/${id}${query ? `?${query}` : ''}`
+      ).then(r => r.data);
+    },
+    create: (data: Partial<BaitRecipe>) =>
+      req<BaitRecipe>('/recipes', { method: 'POST', body: JSON.stringify(data) }).then(r => r.data),
+    update: (id: number, data: Partial<BaitRecipe>) =>
+      req<BaitRecipe>(`/recipes/${id}`, { method: 'PUT', body: JSON.stringify(data) }).then(r => r.data),
+    remove: (id: number) => req(`/recipes/${id}`, { method: 'DELETE' }),
+    like: (id: number) =>
+      req<BaitRecipe>(`/recipes/${id}/like`, { method: 'POST' }).then(r => r.data),
+    purchase: (id: number, data: { memberId: number; purchaseType: string }) =>
+      req<BaitRecipe & { canView?: boolean; purchased?: boolean }>(
+        `/recipes/${id}/purchase`,
+        { method: 'POST', body: JSON.stringify(data) }
+      ).then(r => r.data),
+    purchases: (memberId?: number) => {
+      const q = memberId ? `?memberId=${memberId}` : '';
+      return req<RecipePurchase[]>(`/recipe-purchases${q}`).then(r => r.data);
+    },
   },
 };

@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Package, ShoppingCart, Users, Fish, Cog, FishSymbol
+  LayoutDashboard, Package, ShoppingCart, Users, Fish, Cog, FishSymbol, BookOpen
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -11,6 +11,7 @@ const navItems = [
   { to: '/members', label: '会员储值', icon: Users },
   { to: '/fishing', label: '钓场管理', icon: Fish },
   { to: '/catches', label: '钓获登记', icon: FishSymbol },
+  { to: '/recipes', label: '饵料配方', icon: BookOpen },
   { to: '/config', label: '系统配置', icon: Cog },
 ];
 
