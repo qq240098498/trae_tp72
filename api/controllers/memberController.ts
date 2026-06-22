@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { getDB, saveDB, memberRowToObj, queryAll, queryOne, execute } from '../db/index.js';
+import { getDB, saveDB, memberRowToObj, saleOrderRowToObj, queryAll, queryOne, execute } from '../db/index.js';
 
 export const getMembers = (req: Request, res: Response) => {
   const db = getDB();
@@ -29,6 +29,11 @@ export const getMember = (req: Request, res: Response) => {
     `SELECT * FROM recharge_records WHERE member_id = ? ORDER BY id DESC`,
     [id]
   );
+  const orders = queryAll(
+    db,
+    `SELECT * FROM sale_orders WHERE member_id = ? ORDER BY id DESC`,
+    [id]
+  );
 
   res.json({
     success: true,
@@ -41,7 +46,8 @@ export const getMember = (req: Request, res: Response) => {
         bonus: r[3],
         operatorId: r[4],
         createdAt: r[5]
-      }))
+      })),
+      saleOrders: orders.map(r => saleOrderRowToObj(r))
     }
   });
 };
