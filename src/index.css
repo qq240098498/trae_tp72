@@ -1,0 +1,142 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --teal-700: #0F766E;
+  --teal-600: #0D9488;
+  --amber-600: #D97706;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
+  color: #0F172A;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 600;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Card hover */
+.card-hover {
+  transition: all 0.2s ease;
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(15, 118, 110, 0.1), 0 8px 10px -6px rgba(15, 118, 110, 0.08);
+}
+
+/* Button base */
+.btn {
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200;
+}
+.btn-primary {
+  @apply btn bg-teal-700 text-white hover:bg-teal-800 shadow-sm hover:shadow-md active:scale-[0.98];
+}
+.btn-secondary {
+  @apply btn bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300;
+}
+.btn-danger {
+  @apply btn bg-red-600 text-white hover:bg-red-700;
+}
+.btn-amber {
+  @apply btn bg-amber-600 text-white hover:bg-amber-700;
+}
+.btn-ghost {
+  @apply btn text-slate-600 hover:bg-slate-100;
+}
+
+/* Input */
+.input {
+  @apply w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm
+         focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500
+         placeholder:text-slate-400 transition-all;
+}
+.label {
+  @apply block text-sm font-medium text-slate-700 mb-1.5;
+}
+
+/* Badge */
+.badge {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
+}
+
+/* Table */
+.tbl {
+  @apply w-full text-sm;
+}
+.tbl thead th {
+  @apply px-4 py-3 text-left font-semibold text-slate-600 bg-slate-50 border-b border-slate-200 sticky top-0;
+}
+.tbl tbody td {
+  @apply px-4 py-3 border-b border-slate-100 text-slate-700;
+}
+.tbl tbody tr:hover {
+  @apply bg-slate-50/60;
+}
+
+/* Sidebar nav */
+.nav-item {
+  @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium
+         text-slate-600 hover:text-teal-700 hover:bg-teal-50 transition-all;
+}
+.nav-item.active {
+  @apply bg-gradient-to-r from-teal-700 to-teal-600 text-white shadow-md shadow-teal-700/20;
+}
+
+/* Gradient cards */
+.grad-teal {
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
+}
+.grad-amber {
+  background: linear-gradient(135deg, #D97706 0%, #F59E0B 100%);
+}
+.grad-blue {
+  background: linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%);
+}
+.grad-slate {
+  background: linear-gradient(135deg, #334155 0%, #64748B 100%);
+}
+
+/* Fish card decorative water wave */
+.water-bg {
+  background-image:
+    radial-gradient(ellipse at top, rgba(20, 184, 166, 0.15) 0%, transparent 50%),
+    radial-gradient(ellipse at bottom right, rgba(217, 119, 6, 0.1) 0%, transparent 50%);
+}
+
+/* Fade in */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in-up {
+  animation: fadeInUp 0.3s ease-out both;
+}
