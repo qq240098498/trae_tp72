@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Fragment } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingCart, ChevronDown, ChevronRight, ArrowLeft, Home, Package } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -66,8 +66,8 @@ export default function SalesList() {
                 </tr>
               )}
               {orders.map(order => (
-                <>
-                  <tr key={order.id} className="cursor-pointer" onClick={() => setExpanded(expanded === order.id ? null : order.id)}>
+                <Fragment key={order.id}>
+                  <tr className="cursor-pointer" onClick={() => setExpanded(expanded === order.id ? null : order.id)}>
                     <td>
                       {expanded === order.id ? (
                         <ChevronDown className="w-4 h-4 text-teal-600" />
@@ -125,7 +125,7 @@ export default function SalesList() {
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           </table>
