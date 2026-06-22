@@ -46,6 +46,7 @@ export default function FishingOpen() {
   const [recipes, setRecipes] = useState<BaitRecipe[]>([]);
   const [selectedRecipeIds, setSelectedRecipeIds] = useState<number[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+  const [purchasedRecipeIds, setPurchasedRecipeIds] = useState<Set<number>>(new Set());
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -63,18 +64,20 @@ export default function FishingOpen() {
 
   const recipeFee = useMemo(() => {
     return selectedRecipes.reduce((sum, r) => {
+      if (purchasedRecipeIds.has(r.id)) return sum;
       if (r.accessType === 'paid') return sum + r.price;
       if (r.accessType === 'points' && selectedMember) return sum;
       return sum;
     }, 0);
-  }, [selectedRecipes, selectedMember]);
+  }, [selectedRecipes, selectedMember, purchasedRecipeIds]);
 
   const pointsCost = useMemo(() => {
     return selectedRecipes.reduce((sum, r) => {
+      if (purchasedRecipeIds.has(r.id)) return sum;
       if (r.accessType === 'points' && selectedMember) return sum + r.pointsCost;
       return sum;
     }, 0);
-  }, [selectedRecipes, selectedMember]);
+  }, [selectedRecipes, selectedMember, purchasedRecipeIds]);
 
   const totalAmount = useMemo(() => estimatedFee + recipeFee, [estimatedFee, recipeFee]);
 
@@ -89,8 +92,15 @@ export default function FishingOpen() {
   useEffect(() => {
     if (selectedMember) {
       api.recipes.list().then(r => setRecipes(r)).catch(() => {});
+      api.recipes.purchases(selectedMember.id)
+        .then(purchases => {
+          const ids = new Set(purchases.map(p => p.recipeId));
+          setPurchasedRecipeIds(ids);
+        })
+        .catch(() => setPurchasedRecipeIds(new Set()));
     } else {
       api.recipes.list({ accessType: 'paid' }).then(r => setRecipes(r)).catch(() => {});
+      setPurchasedRecipeIds(new Set());
     }
     setSelectedRecipeIds([]);
   }, [selectedMember]);
@@ -536,6 +546,7 @@ export default function FishingOpen() {
                 const isPoints = recipe.accessType === 'points';
                 const canPoints = isPoints && selectedMember;
                 const disabled = isPoints && !selectedMember;
+                const isPurchased = purchasedRecipeIds.has(recipe.id);
 
                 return (
                   <div
@@ -544,6 +555,10 @@ export default function FishingOpen() {
                     className={`relative p-4 rounded-xl border-2 cursor-pointer transition-all ${
                       disabled
                         ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                        : isPurchased
+                        ? selected
+                          ? 'border-emerald-500 bg-gradient-to-br from-emerald-50 to-green-50 shadow-md shadow-emerald-700/10'
+                          : 'border-emerald-200 hover:border-emerald-400 bg-emerald-50/30 hover:bg-emerald-50/50'
                         : selected
                         ? 'border-teal-500 bg-gradient-to-br from-teal-50 to-emerald-50 shadow-md shadow-teal-700/10'
                         : 'border-slate-200 hover:border-teal-300 bg-white hover:bg-teal-50/50'
@@ -554,12 +569,24 @@ export default function FishingOpen() {
                         <Check className="w-3 h-3 text-white" />
                       </div>
                     )}
+                    {isPurchased && (
+                      <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-semibold flex items-center gap-1">
+                        <Check className="w-3 h-3" />
+                        已购买
+                      </div>
+                    )}
 
-                    <div className="flex items-start gap-2 mb-2">
+                    <div className="flex items-start gap-2 mb-2 mt-4">
                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                        isPoints ? 'bg-amber-100' : 'bg-rose-100'
+                        isPurchased
+                          ? 'bg-emerald-100'
+                          : isPoints
+                          ? 'bg-amber-100'
+                          : 'bg-rose-100'
                       }`}>
-                        {isPoints
+                        {isPurchased
+                          ? <Check className="w-4 h-4 text-emerald-700" />
+                          : isPoints
                           ? <Coins className="w-4 h-4 text-amber-700" />
                           : <Lock className="w-4 h-4 text-rose-700" />
                         }
@@ -572,14 +599,24 @@ export default function FishingOpen() {
 
                     <div className="flex items-center gap-2 text-xs">
                       <span className={`badge ${
-                        isPoints ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        isPurchased
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : isPoints
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
                       }`}>
-                        {RECIPE_ACCESS_TYPE_LABELS[recipe.accessType as RecipeAccessType]}
+                        {isPurchased ? '已拥有' : RECIPE_ACCESS_TYPE_LABELS[recipe.accessType as RecipeAccessType]}
                       </span>
                       <span className={`font-bold ml-auto ${
-                        isPoints ? 'text-amber-600' : 'text-rose-600'
+                        isPurchased
+                          ? 'text-emerald-600'
+                          : isPoints
+                          ? 'text-amber-600'
+                          : 'text-rose-600'
                       }`}>
-                        {isPoints
+                        {isPurchased
+                          ? '免费使用'
+                          : isPoints
                           ? canPoints ? `${recipe.pointsCost} 积分` : '仅会员'
                           : fmtMoney(recipe.price)
                         }

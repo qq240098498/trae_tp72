@@ -62,7 +62,7 @@ export const openSession = (req: Request, res: Response) => {
   const startTime = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
   let recipeFee = 0;
-  const recipes: Array<{ id: number; title: string; price: number; accessType: string; pointsCost: number }> = [];
+  const recipes: Array<{ id: number; title: string; price: number; accessType: string; pointsCost: number; isPurchased: boolean }> = [];
 
   if (recipeIds.length > 0) {
     const placeholders = recipeIds.map(() => '?').join(',');
@@ -74,18 +74,35 @@ export const openSession = (req: Request, res: Response) => {
     for (const r of recipeRows) {
       const accessType = r[3] as string;
       const price = Number(r[2]);
+      const pointsCost = Number(r[4]);
+      const recipeId = r[0] as number;
+
+      let isPurchased = false;
+      if (memberId) {
+        const existingPurchase = queryOne(
+          db,
+          `SELECT id FROM recipe_purchases WHERE recipe_id = ? AND member_id = ?`,
+          [recipeId, memberId]
+        );
+        isPurchased = !!existingPurchase;
+      }
+
       if (accessType === 'paid') {
-        recipeFee += price;
+        if (!isPurchased) {
+          recipeFee += price;
+        }
       } else if (accessType === 'points' && !memberId) {
         res.status(400).json({ success: false, error: '积分配方仅限会员兑换' });
         return;
       }
+
       recipes.push({
-        id: r[0] as number,
+        id: recipeId,
         title: r[1] as string,
         price,
         accessType,
-        pointsCost: Number(r[4])
+        pointsCost,
+        isPurchased
       });
     }
   }
@@ -133,37 +150,35 @@ export const openSession = (req: Request, res: Response) => {
       execute(
         db,
         `INSERT INTO session_recipes (session_id, recipe_id, recipe_title, price) VALUES (?, ?, ?, ?)`,
-        [sessionId, recipe.id, recipe.title, recipe.accessType === 'paid' ? recipe.price : recipe.pointsCost]
+        [
+          sessionId,
+          recipe.id,
+          recipe.title,
+          recipe.isPurchased ? 0 : (recipe.accessType === 'paid' ? recipe.price : recipe.pointsCost)
+        ]
       );
 
-      if (memberId) {
-        const existingPurchase = queryOne(
+      if (memberId && !recipe.isPurchased) {
+        execute(
           db,
-          `SELECT id FROM recipe_purchases WHERE recipe_id = ? AND member_id = ?`,
-          [recipe.id, memberId]
+          `INSERT INTO recipe_purchases (recipe_id, recipe_title, member_id, member_name, purchase_type, amount)
+           VALUES (?, ?, ?, (SELECT name FROM members WHERE id = ?), ?, ?)`,
+          [
+            recipe.id,
+            recipe.title,
+            memberId,
+            memberId,
+            recipe.accessType === 'paid' ? 'paid' : 'points',
+            recipe.accessType === 'paid' ? recipe.price : recipe.pointsCost
+          ]
         );
-        if (!existingPurchase) {
+
+        if (recipe.accessType === 'points') {
           execute(
             db,
-            `INSERT INTO recipe_purchases (recipe_id, recipe_title, member_id, member_name, purchase_type, amount)
-             VALUES (?, ?, ?, (SELECT name FROM members WHERE id = ?), ?, ?)`,
-            [
-              recipe.id,
-              recipe.title,
-              memberId,
-              memberId,
-              recipe.accessType === 'paid' ? 'paid' : 'points',
-              recipe.accessType === 'paid' ? recipe.price : recipe.pointsCost
-            ]
+            `UPDATE members SET balance = balance - ?, total_consume = total_consume + ? WHERE id = ?`,
+            [recipe.pointsCost, recipe.pointsCost, memberId]
           );
-
-          if (recipe.accessType === 'points') {
-            execute(
-              db,
-              `UPDATE members SET balance = balance - ?, total_consume = total_consume + ? WHERE id = ?`,
-              [recipe.pointsCost, recipe.pointsCost, memberId]
-            );
-          }
         }
       }
     }
@@ -204,6 +219,13 @@ export const openSession = (req: Request, res: Response) => {
     }
     const s = fishingSessionRowToObj(row.slice(0, 22));
     (s as any).memberName = row[22];
+    (s as any).recipes = recipes.map(r => ({
+      id: r.id,
+      title: r.title,
+      price: r.isPurchased ? 0 : (r.accessType === 'paid' ? r.price : r.pointsCost),
+      accessType: r.accessType,
+      isPurchased: r.isPurchased
+    }));
     res.json({ success: true, data: s });
   } catch (e: any) {
     db.exec('ROLLBACK');
